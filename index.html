@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FloatX — Unicorn SPV Structure</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============================================
+       CSS VARIABLES — Deep Navy Gradient Palette
+       ============================================ */
+    :root {
+      --c-navy-deep: #000B36;
+      --c-navy-dark: #0E2841;
+      --c-navy: #243E88;
+      --c-navy-mid: #2E55B0;
+      --c-blue-soft: #5BA4CF;
+      --c-blue-pale: #8FC4E0;
+      --c-blue-ice:  #D9EAF5;
+      --c-white: #FFFFFF;
+      --c-off-white: #F2F6FF;
+      --c-grey-light: #E8E8E8;
+      --c-grey-mid: #B3B3B3;
+      --c-grey-dark: #565859;
+      --c-ink: #0A1530;
+
+      --c-accent: var(--c-blue-soft);
+      --c-accent-rgb: 91, 164, 207;
+      --c-navy-rgb: 36, 62, 136;
+
+      --grad-hero: linear-gradient(135deg, #000B36 0%, #0E2841 45%, #243E88 100%);
+      --grad-panel: linear-gradient(180deg, rgba(14,40,65,0.92) 0%, rgba(0,11,54,0.92) 100%);
+      --grad-light: linear-gradient(180deg, #FFFFFF 0%, #F2F6FF 100%);
+      --grad-accent: linear-gradient(90deg, #243E88 0%, #5BA4CF 100%);
+
+      --font-heading: 'Lora', Georgia, serif;
+      --font-body: 'Inter', Arial, sans-serif;
+
+      --shadow-card: 0 4px 18px rgba(0, 11, 54, 0.08);
+      --shadow-card-lift: 0 12px 32px rgba(0, 11, 54, 0.16);
+      --shadow-glow: 0 0 24px rgba(91, 164, 207, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: var(--font-body);
+      color: var(--c-ink);
+      background: var(--c-navy-deep);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ============================================
+       LAYOUT — deck, slides, navigation
+       ============================================ */
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: none;
+      padding: 56px 72px 40px;
+      background: var(--c-white);
+      color: var(--c-ink);
+      overflow: hidden;
+      flex-direction: column;
+    }
+    .slide.active {
+      display: flex;
+    }
+    .slide.dark {
+      background: var(--grad-hero);
+      color: var(--c-white);
+    }
+
+    /* Slide header */
+    .slide-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      flex-shrink: 0;
+    }
+    .slide-title {
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 40px;
+      line-height: 1.1;
+      color: var(--c-navy);
+      letter-spacing: -0.5px;
+    }
+    .slide.dark .slide-title { color: var(--c-white); }
+    .slide-title .accent { color: var(--c-blue-soft); }
+    .slide-subtitle {
+      font-size: 15px;
+      color: var(--c-grey-dark);
+      margin-top: 6px;
+      font-weight: 400;
+    }
+    .slide.dark .slide-subtitle { color: var(--c-blue-pale); }
+    .slide-brand {
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 22px;
+      color: var(--c-navy);
+      letter-spacing: -0.5px;
+    }
+    .slide.dark .slide-brand { color: var(--c-white); }
+    .slide-brand .x { color: var(--c-blue-soft); }
+
+    /* Slide body */
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    /* Slide footer + per-slide progress bar */
+    .slide-footer {
+      flex-shrink: 0;
+      margin-top: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--c-grey-mid);
+      padding-top: 12px;
+    }
+    .slide.dark .slide-footer { color: rgba(255,255,255,0.5); }
+    .slide-footer .page-num { font-weight: 600; }
+    .slide-progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: var(--grad-accent);
+      transition: width 0.6s cubic-bezier(.2,.8,.2,1);
+      box-shadow: 4px 0 10px rgba(var(--c-accent-rgb), 0.5);
+    }
+
+    /* Global nav arrows */
+    .nav-arrow {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(36,62,136,0.15);
+      color: var(--c-navy);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 4px 14px rgba(0,11,54,0.12);
+    }
+    .nav-arrow:hover {
+      background: var(--c-navy);
+      color: var(--c-white);
+      transform: translateY(-50%) scale(1.08);
+      box-shadow: 0 8px 22px rgba(0,11,54,0.25);
+    }
+    .nav-prev { left: 22px; }
+    .nav-next { right: 22px; }
+
+    .slide-counter {
+      position: fixed;
+      top: 22px;
+      right: 28px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c-navy);
+      background: rgba(255,255,255,0.9);
+      backdrop-filter: blur(8px);
+      padding: 7px 14px;
+      border-radius: 20px;
+      z-index: 50;
+      letter-spacing: 0.5px;
+      box-shadow: 0 2px 8px rgba(0,11,54,0.1);
+    }
+    .slide.dark ~ .slide-counter { background: rgba(255,255,255,0.12); color: var(--c-white); }
+
+    /* ============================================
+       BUTTON SYSTEM
+       ============================================ */
+    .btn-primary, .btn-outline, .btn-ghost {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1.5px solid transparent;
+      overflow: hidden;
+      transition: background 0.2s ease, color 0.2s ease, box-shadow 0.25s ease, border-color 0.2s ease;
+    }
+    .btn-primary {
+      background: var(--c-navy);
+      color: var(--c-white);
+      border-color: var(--c-navy);
+      box-shadow: 0 4px 14px rgba(36,62,136,0.28);
+    }
+    .btn-primary:hover { box-shadow: 0 10px 24px rgba(36,62,136,0.4); }
+    .btn-outline {
+      background: transparent;
+      color: var(--c-navy);
+      border-color: var(--c-navy);
+    }
+    .btn-outline:hover { background: rgba(36,62,136,0.06); box-shadow: 0 6px 18px rgba(36,62,136,0.18); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--c-navy);
+      border-color: transparent;
+    }
+    .btn-ghost:hover { background: rgba(36,62,136,0.08); }
+    .btn-label { position: relative; z-index: 2; transition: transform 0.2s ease; }
+    .btn-primary:hover .btn-label,
+    .btn-outline:hover .btn-label,
+    .btn-ghost:hover .btn-label { transform: translateY(-1px); }
+    .btn-arrow {
+      display: inline-block;
+      opacity: 0;
+      width: 0;
+      transition: opacity 0.2s ease, width 0.2s ease, transform 0.2s ease;
+      transform: translateX(-8px);
+      z-index: 2;
+    }
+    .btn-primary:hover .btn-arrow,
+    .btn-outline:hover .btn-arrow {
+      opacity: 1;
+      width: 14px;
+      transform: translateX(0);
+    }
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      pointer-events: none;
+      opacity: 0.25;
+      z-index: 1;
+    }
+
+    /* ==========================================================
+       SLIDE 1 — Interactive SPV Diagram
+       ========================================================== */
+    .spv-canvas {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 36px;
+      min-height: 0;
+    }
+    .spv-diagram {
+      position: relative;
+      background: var(--grad-hero);
+      border-radius: 16px;
+      padding: 28px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .spv-diagram::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at top right, rgba(91,164,207,0.22), transparent 60%);
+      pointer-events: none;
+    }
+    .spv-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .spv-node {
+      position: relative;
+      z-index: 2;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(143,196,224,0.25);
+      backdrop-filter: blur(10px);
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: var(--c-white);
+      cursor: pointer;
+      transition: all 0.28s ease;
+      min-width: 140px;
+      text-align: center;
+    }
+    .spv-node:hover,
+    .spv-node.focused {
+      background: rgba(91,164,207,0.22);
+      border-color: var(--c-blue-soft);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-glow);
+    }
+    .spv-node .label {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .spv-node .sub {
+      display: block;
+      font-size: 10px;
+      color: var(--c-blue-pale);
+      margin-top: 3px;
+      font-weight: 400;
+      letter-spacing: 0.3px;
+    }
+    .spv-node.master {
+      background: rgba(36,62,136,0.55);
+      border-color: rgba(143,196,224,0.5);
+    }
+    .spv-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      gap: 12px;
+    }
+    .spv-row.row-top { margin-bottom: 10px; }
+    .spv-row.row-mid { margin: 14px 0; justify-content: center; }
+    .spv-row.row-sub { margin-top: 12px; gap: 14px; }
+    .spv-row.row-bottom { margin-top: 14px; justify-content: center; }
+
+    .spv-info {
+      background: var(--c-off-white);
+      border-radius: 16px;
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(36,62,136,0.08);
+    }
+    .spv-info h3 {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      color: var(--c-navy);
+      margin-bottom: 4px;
+      transition: color 0.3s ease;
+    }
+    .spv-info .info-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--c-blue-soft);
+      margin-bottom: 12px;
+    }
+    .spv-info p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--c-grey-dark);
+    }
+    .spv-info .pill-row {
+      margin-top: 18px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .spv-pill {
+      font-size: 11px;
+      background: var(--c-white);
+      border: 1px solid rgba(36,62,136,0.15);
+      padding: 6px 12px;
+      border-radius: 20px;
+      color: var(--c-navy);
+      font-weight: 500;
+    }
+    .spv-pill.strong { background: var(--c-navy); color: var(--c-white); border-color: var(--c-navy); }
+    .spv-hint {
+      font-size: 11px;
+      color: var(--c-grey-mid);
+      margin-top: auto;
+      padding-top: 14px;
+      font-style: italic;
+    }
+
+    /* ==========================================================
+       SLIDE 2 — Tabbed share class cards + layer diagram
+       ========================================================== */
+    .slide2-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 28px;
+      min-height: 0;
+    }
+    .layer-diagram {
+      position: relative;
+      display: flex;
+      gap: 14px;
+      padding-right: 6px;
+      min-height: 0;
+      overflow: hidden;
+      height: 100%;
+    }
+    .layer-axis {
+      position: relative;
+      width: 18px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .layer-axis::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      bottom: 8px;
+      left: 50%;
+      width: 1px;
+      background: linear-gradient(180deg, rgba(36,62,136,0.5), rgba(91,164,207,0.2));
+    }
+    .layer-axis span {
+      position: absolute;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--c-navy);
+      background: var(--c-white);
+      padding: 8px 0;
+    }
+    .layer-stack {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+      gap: 0;
+    }
+    .layer-box {
+      position: relative;
+      border-radius: 10px;
+      padding: 6px 14px;
+      color: var(--c-white);
+      cursor: default;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, outline 0.2s ease;
+      box-shadow: 0 4px 14px rgba(0,11,54,0.12);
+      height: 62px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+      overflow: hidden;
+    }
+    .layer-box[data-tab] { cursor: pointer; }
+    .layer-box[data-tab]:hover {
+      transform: translateX(3px);
+      box-shadow: 0 8px 20px rgba(0,11,54,0.22);
+    }
+    .layer-box.active {
+      outline-color: var(--c-blue-soft);
+      transform: translateX(3px);
+      box-shadow: 0 10px 24px rgba(36,62,136,0.35), 0 0 20px rgba(91,164,207,0.35);
+    }
+    .layer-box .layer-title {
+      font-family: var(--font-heading);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .layer-box .layer-sub {
+      font-size: 10px;
+      font-weight: 400;
+      opacity: 0.85;
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .layer-box .layer-note {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.75);
+      text-align: right;
+      line-height: 1.1;
+    }
+    /* Blue gradient palette — darker = closer, lighter = more intermediated */
+    .layer-box.l-cap    { background: linear-gradient(135deg, #000B36, #0E2841); }
+    .layer-box.l-direct { background: linear-gradient(135deg, #0E2841, #17356A); }
+    .layer-box.l-1      { background: linear-gradient(135deg, #17356A, #243E88); }
+    .layer-box.l-15     { background: linear-gradient(135deg, #243E88, #2E55B0); }
+    .layer-box.l-2      { background: linear-gradient(135deg, #2E55B0, #4A7BC7); }
+    .layer-box.l-3      { background: linear-gradient(135deg, #4A7BC7, #5BA4CF); }
+    .layer-arrow {
+      align-self: center;
+      color: rgba(36,62,136,0.55);
+      font-size: 10px;
+      line-height: 1;
+      padding: 2px 0;
+      flex-shrink: 0;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      position: relative;
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 12px 22px;
+      background: var(--c-white);
+      border: 1.5px solid rgba(36,62,136,0.18);
+      border-radius: 10px;
+      color: var(--c-navy);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      overflow: hidden;
+    }
+    .tab-btn:hover {
+      border-color: var(--c-blue-soft);
+      background: var(--c-off-white);
+    }
+    .tab-btn.active {
+      background: var(--grad-accent);
+      color: var(--c-white);
+      border-color: transparent;
+      box-shadow: 0 8px 22px rgba(36,62,136,0.28);
+    }
+    .tab-btn small {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      opacity: 0.75;
+      margin-top: 2px;
+    }
+    .tab-btn {
+      padding: 8px 12px;
+      font-size: 11.5px;
+    }
+    .tab-btn small {
+      font-size: 9px;
+    }
+
+    .tab-column {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .tab-panel-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+    }
+    .tab-panel {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      overflow: hidden;
+      visibility: hidden;
+    }
+    .tab-panel.active {
+      visibility: visible;
+    }
+    .tab-panel.active {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .tab-card {
+      background: var(--c-white);
+      border: 1px solid rgba(36,62,136,0.1);
+      border-radius: 12px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .tab-card .card-tag {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      color: var(--c-blue-soft);
+      margin-bottom: 3px;
+    }
+    .tab-card h3 {
+      font-family: var(--font-heading);
+      font-size: 16px;
+      color: var(--c-navy);
+      margin-bottom: 6px;
+      line-height: 1.2;
+    }
+    .tab-card p {
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--c-grey-dark);
+      margin-bottom: 6px;
+    }
+    .tab-card ul {
+      list-style: none;
+      margin-top: 6px;
+    }
+    .tab-card ul li {
+      font-size: 11px;
+      padding: 5px 0 5px 18px;
+      position: relative;
+      color: var(--c-ink);
+      border-top: 1px solid rgba(36,62,136,0.06);
+    }
+    .tab-card ul li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 11px;
+      width: 8px;
+      height: 2px;
+      background: var(--c-blue-soft);
+      border-radius: 2px;
+    }
+    .tab-card .fee-block {
+      margin-top: 8px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, rgba(36,62,136,0.06), rgba(91,164,207,0.08));
+      border-left: 3px solid var(--c-blue-soft);
+      border-radius: 6px;
+    }
+    .fee-block .fee-label {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--c-grey-dark);
+    }
+    .fee-block .fee-value {
+      display: block;
+      font-family: var(--font-heading);
+      font-size: 17px;
+      color: var(--c-navy);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* ==========================================================
+       SLIDE 3 — Animated fee comparison
+       ========================================================== */
+    .fee-intro {
+      font-size: 14px;
+      color: var(--c-grey-dark);
+      max-width: 820px;
+      line-height: 1.55;
+      margin-bottom: 22px;
+    }
+    .fee-table {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      border: 1px solid rgba(36,62,136,0.1);
+    }
+    .fee-row {
+      display: grid;
+      grid-template-columns: 1.5fr repeat(4, 1fr);
+      align-items: center;
+      padding: 14px 22px;
+      border-bottom: 1px solid rgba(36,62,136,0.08);
+      transition: background 0.25s ease;
+      position: relative;
+    }
+    .fee-row:last-child { border-bottom: none; }
+    .fee-row.header {
+      background: var(--grad-hero);
+      color: var(--c-white);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      padding: 18px 22px;
+    }
+    .fee-row.header .fee-col { color: var(--c-white); }
+    .fee-row:not(.header):hover {
+      background: rgba(91,164,207,0.08);
+    }
+    .fee-row:not(.header):hover .fee-col {
+      color: var(--c-navy);
+    }
+    .fee-col {
+      font-size: 13px;
+      color: var(--c-grey-dark);
+      text-align: center;
+      transition: color 0.2s ease;
+    }
+    .fee-col.label {
+      text-align: left;
+      font-weight: 600;
+      color: var(--c-ink);
+      font-size: 14px;
+    }
+    .fee-col .amount {
+      font-family: var(--font-heading);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--c-navy);
+      display: block;
+    }
+    .fee-col .note {
+      font-size: 10px;
+      color: var(--c-grey-mid);
+      display: block;
+      margin-top: 2px;
+    }
+    .fee-bar {
+      display: block;
+      height: 4px;
+      background: var(--grad-accent);
+      border-radius: 2px;
+      margin-top: 6px;
+      width: 0;
+      transition: width 1s cubic-bezier(.2,.8,.2,1);
+    }
+    .fee-note {
+      font-size: 11px;
+      color: var(--c-grey-mid);
+      margin-top: 14px;
+      font-style: italic;
+    }
+
+    /* ==========================================================
+       SLIDES 4 / 5 — Step-by-step phases
+       ========================================================== */
+    .phase-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .phase-block {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+      background: linear-gradient(180deg, rgba(36,62,136,0.035), rgba(91,164,207,0.035));
+      border: 1px solid rgba(36,62,136,0.12);
+      border-left: 4px solid var(--c-blue-soft);
+      border-radius: 12px;
+      padding: 16px 18px 18px;
+      position: relative;
+    }
+    .phase-block.revealed {
+      opacity: 1;
+      transform: none;
+    }
+    .phase-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .phase-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      height: 32px;
+      padding: 0 10px;
+      background: var(--grad-accent);
+      color: var(--c-white);
+      font-family: var(--font-heading);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(36,62,136,0.25);
+      flex-shrink: 0;
+    }
+    .phase-title {
+      font-family: var(--font-heading);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--c-navy);
+      letter-spacing: 0.2px;
+      flex: 1;
+    }
+    .phase-title small {
+      display: inline-block;
+      margin-left: 8px;
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--c-grey-dark);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .phase-rule {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(36,62,136,0.2), rgba(36,62,136,0));
+    }
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .step-grid.two { grid-template-columns: repeat(2, 1fr); }
+    .step-card {
+      background: var(--c-white);
+      border: 1px solid rgba(36,62,136,0.1);
+      border-radius: 12px;
+      padding: 18px 20px;
+      transition: all 0.28s ease;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+    .step-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 3px;
+      background: var(--grad-accent);
+      transition: width 0.35s ease;
+    }
+    .step-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-card-lift);
+    }
+    .step-card:hover::before { width: 100%; }
+    .step-num {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--c-blue-soft);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    .step-name {
+      font-family: var(--font-heading);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--c-navy);
+      margin-bottom: 6px;
+    }
+    .step-desc {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--c-grey-dark);
+    }
+    .phase-note {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--c-grey-mid);
+      font-style: italic;
+    }
+
+    /* ==========================================================
+       SLIDE 6 — Live Revenue Model
+       ========================================================== */
+    .model-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 28px;
+      min-height: 0;
+    }
+    .model-controls {
+      background: var(--grad-hero);
+      color: var(--c-white);
+      border-radius: 16px;
+      padding: 24px 26px;
+      overflow-y: auto;
+      position: relative;
+    }
+    .model-controls::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at top left, rgba(91,164,207,0.2), transparent 60%);
+      border-radius: 16px;
+      pointer-events: none;
+    }
+    .model-controls > * { position: relative; z-index: 1; }
+    .controls-title {
+      font-family: var(--font-heading);
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .controls-sub {
+      font-size: 11px;
+      color: var(--c-blue-pale);
+      letter-spacing: 0.4px;
+      margin-bottom: 20px;
+    }
+    .slider-group {
+      margin-bottom: 18px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--c-blue-pale);
+      margin-bottom: 6px;
+    }
+    .slider-value {
+      font-family: var(--font-heading);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--c-white);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      background: var(--c-blue-soft);
+      border: 3px solid var(--c-white);
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 0 0 0 rgba(91,164,207,0.4);
+      transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.4), 0 0 0 8px rgba(91,164,207,0.2);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      background: var(--c-blue-soft);
+      border: 3px solid var(--c-white);
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .reset-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 10px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: var(--c-white);
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .reset-btn:hover {
+      background: rgba(91,164,207,0.18);
+      border-color: var(--c-blue-soft);
+    }
+
+    .model-output {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .headline-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .headline-box {
+      background: var(--c-white);
+      border: 1px solid rgba(36,62,136,0.1);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+    .headline-box::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--grad-accent);
+    }
+    .headline-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--c-grey-dark);
+    }
+    .headline-value {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--c-navy);
+      margin-top: 4px;
+      line-height: 1.1;
+    }
+    .headline-sub {
+      display: block;
+      font-size: 10px;
+      color: var(--c-grey-mid);
+      margin-top: 3px;
+      font-weight: 400;
+    }
+
+    /* Sensitivity table */
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--c-navy);
+      margin: 10px 0 8px;
+    }
+    .headline-strip.second { margin-top: 4px; }
+
+    .sens-wrap {
+      background: var(--c-white);
+      border: 1px solid rgba(36,62,136,0.12);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sens-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(36,62,136,0.08);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .sens-tab {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 11px;
+      padding: 7px 13px;
+      background: var(--c-white);
+      border: 1.5px solid rgba(36,62,136,0.18);
+      border-radius: 20px;
+      color: var(--c-navy);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .sens-tab:hover {
+      border-color: var(--c-blue-soft);
+      background: rgba(91,164,207,0.06);
+    }
+    .sens-tab.active {
+      background: var(--grad-accent);
+      color: var(--c-white);
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(36,62,136,0.25);
+    }
+    .sens-table-wrap {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: auto;
+      min-height: 0;
+    }
+    .sens-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .sens-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--c-off-white);
+      color: var(--c-grey-dark);
+      font-weight: 600;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(36,62,136,0.1);
+      white-space: nowrap;
+    }
+    .sens-table tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(36,62,136,0.05);
+      color: var(--c-ink);
+      white-space: nowrap;
+    }
+    .sens-table tbody tr:last-child td { border-bottom: none; }
+    .sens-table tbody tr:hover { background: rgba(91,164,207,0.05); }
+    .sens-table tbody tr.current {
+      background: rgba(91,164,207,0.14);
+      box-shadow: inset 3px 0 0 var(--c-blue-soft);
+    }
+    .sens-table tbody tr.current td { color: var(--c-navy); font-weight: 600; }
+    .sens-table td.num, .sens-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .sens-table td.key { font-weight: 700; color: var(--c-navy); }
+    .sens-table .profit { color: var(--c-navy); }
+    .pill-reg {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 12px;
+    }
+    .pill-reg.wholesale { background: rgba(36,62,136,0.12); color: var(--c-navy); }
+    .pill-reg.small     { background: rgba(91,164,207,0.18); color: var(--c-navy); }
+
+    .sens-footnote {
+      font-size: 10px;
+      color: var(--c-grey-mid);
+      font-style: italic;
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+
+    /* Trade-off analysis */
+    .tradeoff-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 14px;
+      min-height: 0;
+    }
+    .sweet-spot {
+      background: linear-gradient(135deg, rgba(36,62,136,0.06), rgba(91,164,207,0.1));
+      border: 1px solid rgba(91,164,207,0.3);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+    .sweet-label {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--c-blue-soft);
+      margin-bottom: 8px;
+    }
+    .sweet-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(36,62,136,0.06);
+    }
+    .sweet-row:last-child { border-bottom: none; }
+    .sweet-row .sk { color: var(--c-grey-dark); }
+    .sweet-row .sv {
+      font-weight: 700;
+      color: var(--c-navy);
+      font-family: var(--font-heading);
+    }
+    .zone-table {
+      border-collapse: collapse;
+      font-size: 10.5px;
+      width: 100%;
+    }
+    .zone-table thead th {
+      background: var(--c-off-white);
+      color: var(--c-grey-dark);
+      font-weight: 600;
+      font-size: 9px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(36,62,136,0.12);
+    }
+    .zone-table tbody td {
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(36,62,136,0.05);
+      color: var(--c-ink);
+      vertical-align: top;
+    }
+    .zone-table tbody tr:hover { background: rgba(91,164,207,0.05); }
+    .zone-table tbody tr.zone-sweet {
+      background: rgba(91,164,207,0.12);
+      box-shadow: inset 3px 0 0 var(--c-blue-soft);
+    }
+    .zone-table tbody tr.zone-sweet td { color: var(--c-navy); font-weight: 600; }
+    .zone-star { color: var(--c-blue-soft); font-size: 13px; line-height: 1; }
+
+    .pulse {
+      animation: pulse-hl 0.55s ease;
+    }
+    @keyframes pulse-hl {
+      0%   { color: var(--c-navy); }
+      40%  { color: var(--c-blue-soft); }
+      100% { color: var(--c-navy); }
+    }
+
+    /* Simple responsive tweak */
+    @media (max-width: 1100px) {
+      .slide { padding: 40px 44px 30px; }
+      .slide-title { font-size: 30px; }
+      .spv-canvas, .model-grid { grid-template-columns: 1fr; }
+      .streams-grid { grid-template-columns: 1fr; }
+      .step-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+
+    <!-- ============================================================
+         SLIDE 1 — The SPV structure (interactive diagram)
+         ============================================================ -->
+    <section class="slide" data-slide="1">
+      <div class="slide-header">
+        <div>
+          <h1 class="slide-title">The <span class="accent">SPV</span> structure</h1>
+          <p class="slide-subtitle">How the Master SPV holds, splits and democratises the position</p>
+        </div>
+      </div>
+
+      <div class="slide-body">
+        <div class="spv-canvas">
+          <!-- Diagram -->
+          <div class="spv-diagram">
+            <svg class="spv-svg" id="spvSvg" preserveAspectRatio="none"></svg>
+
+            <div class="spv-row row-top">
+              <div class="spv-node" data-node="sponsor">
+                <span class="label">Sponsor / promoter</span>
+                <span class="sub">provides A$10M capital</span>
+              </div>
+              <div class="spv-node" data-node="afsl">
+                <span class="label">AFSL trustee / RE</span>
+                <span class="sub">responsible entity</span>
+              </div>
+              <div class="spv-node" data-node="seller">
+                <span class="label">Seller</span>
+                <span class="sub">via SPV L1/2/3</span>
+              </div>
+            </div>
+
+            <div class="spv-row row-mid">
+              <div class="spv-node master" data-node="master">
+                <span class="label">Master SPV · A$10M</span>
+                <span class="sub">buying vehicle · holds capital pool</span>
+              </div>
+            </div>
+
+            <div class="spv-row row-sub">
+              <div class="spv-node" data-node="retained">
+                <span class="label">Sponsor retained 10%</span>
+                <span class="sub">equity stake per deal</span>
+              </div>
+              <div class="spv-node" data-node="sub-a">
+                <span class="label">FloatX Anduril sub-SPV · A$5M</span>
+                <span class="sub">90% · cost + 10% margin</span>
+              </div>
+              <div class="spv-node" data-node="sub-b">
+                <span class="label">FloatX Anthropic sub-SPV · A$5M</span>
+                <span class="sub">90% · cost + 10% margin</span>
+              </div>
+            </div>
+
+            <div class="spv-row row-bottom">
+              <div class="spv-node" data-node="investors">
+                <span class="label">Investors</span>
+                <span class="sub">direct investment into all three products</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Info panel -->
+          <div class="spv-info">
+            <span class="info-tag" id="infoTag">HOVER A NODE</span>
+            <h3 id="infoTitle">A single pool, routed four ways</h3>
+            <p id="infoBody">
+              The sponsor puts up the full capital pool into a Master SPV. The Master SPV then decides how much
+              of each position to retain and how much to democratise into issuer-specific sub-SPVs for investors.
+              Hover or tap any block on the diagram to see how the flow works.
+            </p>
+            <div class="pill-row" id="infoPills">
+              <span class="spv-pill strong">A$10M capital pool</span>
+              <span class="spv-pill">A$5M per sub-SPV</span>
+              <span class="spv-pill">10% retained</span>
+              <span class="spv-pill">90% democratised</span>
+            </div>
+            <p class="spv-hint">Click a node to lock the view. Click again to release.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Private and Confidential</span>
+        <span class="page-num">01 / 06</span>
+      </div>
+      <div class="slide-progress" style="width: 16.66%"></div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 2 — SPV share class structures (tabs)
+         ============================================================ -->
+    <section class="slide" data-slide="2">
+      <div class="slide-header">
+        <div>
+          <h1 class="slide-title">SPV share class <span class="accent">structures</span></h1>
+          <p class="slide-subtitle">Four routes to the same position — different risk, rights and cost profiles</p>
+        </div>
+      </div>
+
+      <div class="slide-body">
+        <div class="slide2-grid">
+
+          <!-- Left: tabs + cards -->
+          <div class="tab-column">
+            <div class="tab-row" id="tabRow">
+              <button class="tab-btn active" data-tab="l1">Layer 1<small>Direct SPV</small></button>
+              <button class="tab-btn" data-tab="l15">Layer 1.5<small>Intermediary</small></button>
+              <button class="tab-btn" data-tab="l2">Layer 2<small>Fund of funds</small></button>
+              <button class="tab-btn" data-tab="l3">Layer 3<small>Fund of funds</small></button>
+              <button class="tab-btn" data-tab="l2s">L2 + side<small>Hybrid</small></button>
+            </div>
+
+            <div class="tab-panel-wrap" id="tabPanelWrap">
+
+          <div class="tab-panel active" data-panel="l1">
+            <div class="tab-card">
+              <span class="card-tag">Level 1 · Direct SPV</span>
+              <h3>On the issuer's cap table, as registered holder</h3>
+              <p>SPV is named directly on the issuer's share register. Shares are formally transferred following ROFR and issuer consent.</p>
+              <div class="fee-block">
+                <span class="fee-label">Access fee</span>
+                <span class="fee-value">8% – 12%</span>
+              </div>
+            </div>
+            <div class="tab-card">
+              <span class="card-tag">Key features</span>
+              <h3>Direct ownership, direct rights</h3>
+              <ul>
+                <li>On issuer share register as holder of record</li>
+                <li>Requires ROFR process and transfer approval</li>
+                <li>Net to position: ~88% – 92%</li>
+                <li>GP lock-up: issuer standard (180 days)</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="l15">
+            <div class="tab-card">
+              <span class="card-tag">Level 1.5 · Intermediary</span>
+              <h3>Forward contract tracking the underlying shares</h3>
+              <p>No share transfer. The existing holder enters a participation interest or forward contract with the SPV. Economic return tracks shares 1:1.</p>
+              <div class="fee-block">
+                <span class="fee-label">Access fee</span>
+                <span class="fee-value">13%+</span>
+              </div>
+            </div>
+            <div class="tab-card">
+              <span class="card-tag">Key features</span>
+              <h3>Speed over registration</h3>
+              <ul>
+                <li>Holder remains on cap table — no transfer</li>
+                <li>Bypasses ROFR — no issuer approval needed</li>
+                <li>Net to position: ~87%</li>
+                <li>GP lock-up: issuer standard (180 days)</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="l2s">
+            <div class="tab-card">
+              <span class="card-tag">L2 + side letter · Hybrid</span>
+              <h3>L2 access with L1-equivalent rights</h3>
+              <p>Investor subscribes at L2 but a side letter grants L1-equivalent rights — cap table visibility and transfer rights — bridging the two structures.</p>
+              <div class="fee-block">
+                <span class="fee-label">Fee profile</span>
+                <span class="fee-value">Included in L1 fee</span>
+              </div>
+            </div>
+            <div class="tab-card">
+              <span class="card-tag">Key features</span>
+              <h3>The best of both</h3>
+              <ul>
+                <li>Side letter grants L1-level economic rights</li>
+                <li>Requires separate issuer acknowledgement</li>
+                <li>Bridges L2 access with L1 protections</li>
+                <li>Performance fee: 10%–20% above hurdle</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="l2">
+            <div class="tab-card">
+              <span class="card-tag">Layer 2 · Fund of funds</span>
+              <h3>Feeder fund into the primary L1 SPV</h3>
+              <p>Investor subscribes into an L2 feeder fund which holds interest in the primary L1 SPV. Two layers between the LP and the shares.</p>
+              <div class="fee-block">
+                <span class="fee-label">Management fee</span>
+                <span class="fee-value">1% – 2% p.a.</span>
+              </div>
+            </div>
+            <div class="tab-card">
+              <span class="card-tag">Key features</span>
+              <h3>Pooled, smaller tickets</h3>
+              <ul>
+                <li>Holds interest in L2 vehicle, not L1 directly</li>
+                <li>May carry additional management fee / carry</li>
+                <li>Used for smaller tickets or pooled access</li>
+                <li>Performance fee: 10%–20% above hurdle on liquidation</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="l3">
+            <div class="tab-card">
+              <span class="card-tag">Layer 3 · Multi-layer wrapper</span>
+              <h3>Fund of funds of funds</h3>
+              <p>An L3 structure wraps the position in three or more entities: the issuer's L1 SPV, an intermediate feeder, and a further fund-of-funds that ultimately holds the LP interest. Most heavily intermediated route.</p>
+              <div class="fee-block">
+                <span class="fee-label">Layered fees</span>
+                <span class="fee-value">Compounded</span>
+              </div>
+            </div>
+            <div class="tab-card">
+              <span class="card-tag">Key features</span>
+              <h3>Maximum intermediation</h3>
+              <ul>
+                <li>3+ entities between investor and cap table</li>
+                <li>Multiple management fees stack across layers</li>
+                <li>No visibility to underlying holder of record</li>
+                <li>Used where direct access is not available</li>
+              </ul>
+            </div>
+          </div>
+
+            </div>
+          </div>
+
+          <!-- Right: overarching layer diagram -->
+          <div class="layer-diagram">
+            <div class="layer-axis"><span>Increasing intermediation</span></div>
+            <div class="layer-stack">
+              <div class="layer-box l-cap">
+                <div class="layer-title">Company cap table</div>
+                <div class="layer-sub">Issuer share register</div>
+              </div>
+              <div class="layer-arrow">&#9662;</div>
+              <div class="layer-box l-direct">
+                <div class="layer-title">Direct to cap table</div>
+                <div class="layer-sub">Buyer holds shares directly</div>
+                <div class="layer-note">Closest</div>
+              </div>
+              <div class="layer-arrow">&#9662;</div>
+              <div class="layer-box l-1" data-tab="l1">
+                <div class="layer-title">Layer 1</div>
+                <div class="layer-sub">Single SPV on cap table</div>
+                <div class="layer-note">1 entity<br>removed</div>
+              </div>
+              <div class="layer-arrow">&#9662;</div>
+              <div class="layer-box l-15" data-tab="l15">
+                <div class="layer-title">Layer 1.5</div>
+                <div class="layer-sub">SPV into an SPV on cap table</div>
+                <div class="layer-note">1–2 entities<br>removed</div>
+              </div>
+              <div class="layer-arrow">&#9662;</div>
+              <div class="layer-box l-2" data-tab="l2">
+                <div class="layer-title">Layer 2</div>
+                <div class="layer-sub">Fund or SPV via another fund</div>
+                <div class="layer-note">2–3 entities<br>removed</div>
+              </div>
+              <div class="layer-arrow">&#9662;</div>
+              <div class="layer-box l-3" data-tab="l3">
+                <div class="layer-title">Layer 3</div>
+                <div class="layer-sub">Fund of funds · multi-layer wrapper</div>
+                <div class="layer-note">3+ entities<br>removed</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>No GP lock-up beyond issuer standard (180d) for L1. No voting rights on L1.5.</span>
+        <span class="page-num">02 / 06</span>
+      </div>
+      <div class="slide-progress" style="width: 33.33%"></div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 3 — Unicorn Fee structure
+         ============================================================ -->
+    <section class="slide" data-slide="3">
+      <div class="slide-header">
+        <div>
+          <h1 class="slide-title">Unicorn <span class="accent">Fee</span> structure</h1>
+          <p class="slide-subtitle">Standard fee schedule across each share class structure</p>
+        </div>
+      </div>
+
+      <div class="slide-body">
+        <p class="fee-intro">
+          All fees are charged at the SPV level and deducted before capital is deployed.
+          The table below summarises the standard fee schedule across each share class structure.
+          Hover any row to highlight it across all columns.
+        </p>
+
+        <div class="fee-table" id="feeTable">
+          <div class="fee-row header">
+            <div class="fee-col label">Fee component</div>
+            <div class="fee-col">L1 — Direct SPV</div>
+            <div class="fee-col">L1.5 — Intermediary</div>
+            <div class="fee-col">L2 — Fund of Funds</div>
+            <div class="fee-col">L2 + L1 side letter</div>
+          </div>
+
+          <div class="fee-row" data-row>
+            <div class="fee-col label">Access fee (upfront)</div>
+            <div class="fee-col"><span class="amount">8% – 12%</span></div>
+            <div class="fee-col"><span class="amount">13%+</span></div>
+            <div class="fee-col"><span class="amount">Included</span><span class="note">in L1 fee</span></div>
+            <div class="fee-col"><span class="amount">Included</span><span class="note">in L1 fee</span></div>
+          </div>
+
+          <div class="fee-row" data-row>
+            <div class="fee-col label">Management fee (p.a.)</div>
+            <div class="fee-col"><span class="amount">Nil</span></div>
+            <div class="fee-col"><span class="amount">Nil</span></div>
+            <div class="fee-col"><span class="amount">1% – 2%</span></div>
+            <div class="fee-col"><span class="amount">1% – 2%</span></div>
+          </div>
+
+          <div class="fee-row" data-row>
+            <div class="fee-col label">Performance fee / carry</div>
+            <div class="fee-col"><span class="amount">Nil</span></div>
+            <div class="fee-col"><span class="amount">Nil</span></div>
+            <div class="fee-col"><span class="amount">10% – 20%</span><span class="note">above hurdle · on liquidation</span></div>
+            <div class="fee-col"><span class="amount">10% – 20%</span><span class="note">above hurdle · on liquidation</span></div>
+          </div>
+
+          <div class="fee-row" data-row>
+            <div class="fee-col label">Net to position</div>
+            <div class="fee-col"><span class="amount">~88% – 92%</span></div>
+            <div class="fee-col"><span class="amount">~87%</span></div>
+            <div class="fee-col"><span class="amount">Varies</span><span class="note">L2 layer fees</span></div>
+            <div class="fee-col"><span class="amount">Varies</span><span class="note">L2 layer fees</span></div>
+          </div>
+
+          <div class="fee-row" data-row>
+            <div class="fee-col label">GP lock-up</div>
+            <div class="fee-col"><span class="amount">180d</span><span class="note">issuer standard</span></div>
+            <div class="fee-col"><span class="amount">180d</span><span class="note">issuer standard</span></div>
+            <div class="fee-col"><span class="amount">Per L2 terms</span></div>
+            <div class="fee-col"><span class="amount">Per L2 terms</span></div>
+          </div>
+        </div>
+
+        <p class="fee-note">
+          Fees are indicative and may vary by deal, issuer, and ticket size. Performance fees subject to preferred return hurdle where applicable.
+        </p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Private and Confidential</span>
+        <span class="page-num">03 / 06</span>
+      </div>
+      <div class="slide-progress" style="width: 50%"></div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 4 — Step by step (phases 1–3)
+         ============================================================ -->
+    <section class="slide" data-slide="4">
+      <div class="slide-header">
+        <div>
+          <h1 class="slide-title">Step-by-step: <span class="accent">commitment</span> to exit</h1>
+          <p class="slide-subtitle">Phases 1–3 · Origination, onboarding and transfer execution</p>
+        </div>
+      </div>
+
+      <div class="slide-body">
+        <div class="phase-wrap">
+
+          <div class="phase-block">
+            <div class="phase-header">
+              <span class="phase-badge">Phase 1</span>
+              <div class="phase-title">Origination <small>steps 01–02</small></div>
+              <div class="phase-rule"></div>
+            </div>
+            <div class="step-grid two">
+              <div class="step-card">
+                <div class="step-num">01</div>
+                <div class="step-name">Seller initiates</div>
+                <div class="step-desc">Secondary holder approaches or is sourced. Indicative pricing is set based on last round or market comparables.</div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">02</div>
+                <div class="step-name">Indicative terms issued</div>
+                <div class="step-desc">Term sheet circulated with price, structure, fee breakdown and minimum ticket size.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phase-block">
+            <div class="phase-header">
+              <span class="phase-badge">Phase 2</span>
+              <div class="phase-title">Investor onboarding <small>steps 03–05</small></div>
+              <div class="phase-rule"></div>
+            </div>
+            <div class="step-grid">
+              <div class="step-card">
+                <div class="step-num">03</div>
+                <div class="step-name">LOI and UBO disclosure</div>
+                <div class="step-desc">Letter of intent signed. KYC/AML, UBO verification and proof of funds completed.</div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">04</div>
+                <div class="step-name">Buyer data room open</div>
+                <div class="step-desc">Operating agreement and subscription agreement available for investor review and diligence.</div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">05</div>
+                <div class="step-name">Subscription docs executed</div>
+                <div class="step-desc">Investor executes subscription agreement and side letter (if applicable). Capital committed.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phase-block">
+            <div class="phase-header">
+              <span class="phase-badge">Phase 3</span>
+              <div class="phase-title">Transfer execution <small>step 06</small></div>
+              <div class="phase-rule"></div>
+            </div>
+            <div class="step-grid two">
+              <div class="step-card">
+                <div class="step-num">06</div>
+                <div class="step-name">ROFR notice served</div>
+                <div class="step-desc">Right of first refusal notice served on issuer (L1 only). Transfer docs prepared: SPA, deed and board consent.</div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">06b</div>
+                <div class="step-name">Wholesale only</div>
+                <div class="step-desc">NDA executed before detailed materials shared. Wholesale investors (s708) only. Minimum ticket typically A$50K – A$250K.</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Private and Confidential</span>
+        <span class="page-num">04 / 06</span>
+      </div>
+      <div class="slide-progress" style="width: 66.66%"></div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 5 — Step by step (phases 4–5)
+         ============================================================ -->
+    <section class="slide" data-slide="5">
+      <div class="slide-header">
+        <div>
+          <h1 class="slide-title">Step-by-step: <span class="accent">commitment</span> to exit <small style="font-size:18px;font-weight:400;color:var(--c-grey-mid);">(cont.)</small></h1>
+          <p class="slide-subtitle">Phases 4–5 · Settlement, ongoing reporting and exit</p>
+        </div>
+      </div>
+
+      <div class="slide-body">
+        <div class="phase-wrap">
+
+          <div class="phase-block">
+            <div class="phase-header">
+              <span class="phase-badge">Phase 4</span>
+              <div class="phase-title">Settlement <small>steps 07–09</small></div>
+              <div class="phase-rule"></div>
+            </div>
+            <div class="step-grid">
+              <div class="step-card">
+                <div class="step-num">07</div>
+                <div class="step-name">Issuer consent</div>
+                <div class="step-desc">Issuer approves transfer and updates register (L1), or forward contract executed with existing holder (L1.5).</div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">08</div>
+                <div class="step-name">Funds wired</div>
+                <div class="step-desc">Capital deployed to seller. SPV holds position on behalf of investors. Holding confirmation issued.</div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">09</div>
+                <div class="step-name">Cap table updated</div>
+                <div class="step-desc">SPV (or nominee) confirmed on issuer share register. Holding statement issued to investors.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phase-block">
+            <div class="phase-header">
+              <span class="phase-badge">Phase 5</span>
+              <div class="phase-title">Ongoing &amp; exit <small>steps 10–11</small></div>
+              <div class="phase-rule"></div>
+            </div>
+            <div class="step-grid two">
+              <div class="step-card">
+                <div class="step-num">10</div>
+                <div class="step-name">Ongoing reporting</div>
+                <div class="step-desc">Quarterly NAV updates, material issuer events, and annual audited financials provided to investors.</div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">11</div>
+                <div class="step-name">Exit and distributions</div>
+                <div class="step-desc">On IPO, M&amp;A or tender event: proceeds distributed pro-rata net of carry. GP lock-up per structure terms.</div>
+              </div>
+            </div>
+          </div>
+
+          <p class="phase-note">
+            L1.5 forward contracts do not require issuer transfer approval. Exit timing subject to issuer lock-up and liquidity event schedule.
+          </p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Private and Confidential</span>
+        <span class="page-num">05 / 06</span>
+      </div>
+      <div class="slide-progress" style="width: 83.33%"></div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 6 — Unicorn Sensitivity
+         ============================================================ -->
+    <section class="slide" data-slide="6">
+      <div class="slide-header">
+        <div>
+          <h1 class="slide-title">Unicorn <span class="accent">Sensitivity</span></h1>
+          <p class="slide-subtitle">Drag the parameters to see how the fund economics and regulatory path shift</p>
+        </div>
+      </div>
+
+      <div class="slide-body">
+        <div class="model-grid">
+
+          <!-- Controls -->
+          <div class="model-controls">
+            <div class="controls-title">Parameters</div>
+            <div class="controls-sub">Live · Anduril illustrative</div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Total SPV investment (AUD)</span>
+                <span class="slider-value" id="lbl-capital">A$5.0M</span>
+              </div>
+              <input type="range" id="s-capital" min="1" max="20" value="5" step="0.5">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Anduril share price (USD)</span>
+                <span class="slider-value" id="lbl-price">US$108</span>
+              </div>
+              <input type="range" id="s-price" min="40" max="250" value="108" step="1">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>AUD / USD rate</span>
+                <span class="slider-value" id="lbl-fx">0.63</span>
+              </div>
+              <input type="range" id="s-fx" min="0.55" max="0.80" value="0.63" step="0.01">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Share price per trust share (AUD)</span>
+                <span class="slider-value" id="lbl-unit">A$500</span>
+              </div>
+              <input type="range" id="s-unit" min="100" max="2000" value="500" step="25">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Fund % syndicated</span>
+                <span class="slider-value" id="lbl-fund">100%</span>
+              </div>
+              <input type="range" id="s-fund" min="0" max="100" value="100" step="5">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Margin on fund shares</span>
+                <span class="slider-value" id="lbl-margin">10%</span>
+              </div>
+              <input type="range" id="s-margin" min="0" max="25" value="10" step="0.5">
+            </div>
+
+            <button class="reset-btn" id="resetBtn">Reset to defaults</button>
+          </div>
+
+          <!-- Output -->
+          <div class="model-output">
+            <div class="section-label">Investors &amp; Price per Investment</div>
+
+            <!-- Investor table -->
+            <div class="sens-wrap">
+              <div class="sens-table-wrap">
+                <table class="sens-table" id="sensTable">
+                  <thead>
+                    <tr>
+                      <th>Investors</th>
+                      <th>Price / investor</th>
+                      <th>Shares / investor</th>
+                      <th>Fund raise</th>
+                      <th>Margin profit</th>
+                      <th>Reg. path</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sensBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Trade-Off Analysis -->
+            <div class="section-label">Trade-off analysis <span style="font-weight:400;letter-spacing:0;text-transform:none;font-size:10px;color:var(--c-grey-dark);margin-left:6px;">Optimal investor mix targeting fund raise with 75-investor sweet spot</span></div>
+
+            <div class="tradeoff-grid">
+              <!-- Sweet spot callout -->
+              <div class="sweet-spot">
+                <div class="sweet-label">Sweet spot &nbsp;(75 investors)</div>
+                <div class="sweet-row"><span class="sk">Ticket size per investor</span><span class="sv" id="sw-ticket">A$73,333</span></div>
+                <div class="sweet-row"><span class="sk">Shares per investor</span><span class="sv" id="sw-units">133.33</span></div>
+                <div class="sweet-row"><span class="sk">Total fund raise</span><span class="sv" id="sw-raise">A$5,500,000</span></div>
+                <div class="sweet-row"><span class="sk">Margin profit (day one)</span><span class="sv" id="sw-margin">A$500,000</span></div>
+                <div class="sweet-row"><span class="sk">Regulatory path</span><span class="sv"><span class="pill-reg wholesale" id="sw-reg">Large wholesale MIS</span></span></div>
+              </div>
+
+              <!-- Zone comparison -->
+              <div style="overflow-x:auto;min-height:0;">
+                <table class="zone-table">
+                  <thead>
+                    <tr>
+                      <th>Zone</th>
+                      <th>Investors</th>
+                      <th>Ticket size</th>
+                      <th>Reg. path</th>
+                      <th>Consideration</th>
+                    </tr>
+                  </thead>
+                  <tbody id="zoneBody">
+                    <tr>
+                      <td>Exclusive</td>
+                      <td>10 – 19</td>
+                      <td id="z-exc-ticket">A$289,474 – A$550,000</td>
+                      <td><span class="pill-reg small">s708 exempt</span></td>
+                      <td>Simplest compliance; very high ticket limits audience</td>
+                    </tr>
+                    <tr class="zone-sweet">
+                      <td><span class="zone-star">&#9733;</span> Sweet spot</td>
+                      <td>50 – 100</td>
+                      <td id="z-sweet-ticket">A$55,000 – A$110,000</td>
+                      <td><span class="pill-reg wholesale">Large wholesale MIS</span></td>
+                      <td>Accessible ticket; manageable cap table; fills quickly</td>
+                    </tr>
+                    <tr>
+                      <td>Broad access</td>
+                      <td>250 – 500</td>
+                      <td id="z-broad-ticket">A$11,000 – A$22,000</td>
+                      <td><span class="pill-reg wholesale">Large wholesale MIS</span></td>
+                      <td>Lower barrier; higher admin &amp; investor comms overhead</td>
+                    </tr>
+                    <tr>
+                      <td>Mass market</td>
+                      <td>1,000+</td>
+                      <td id="z-mass-ticket">A$5,500 &amp; below</td>
+                      <td><span class="pill-reg wholesale">Large wholesale MIS</span></td>
+                      <td>Retail scale; heavy compliance, registry &amp; reporting</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <p class="sens-footnote">
+              Indicative only. Figures AUD. Margin profit realised at subscription.
+              Net sponsor capital = gross capital − fund raise. Seek AFSL-licensed and tax advice before proceeding.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Live model · illustrative only</span>
+        <span class="page-num">06 / 06</span>
+      </div>
+      <div class="slide-progress" style="width: 100%"></div>
+    </section>
+
+  </div>
+
+  <!-- Global navigation -->
+  <button class="nav-arrow nav-prev" id="navPrev" aria-label="Previous slide">&#8249;</button>
+  <button class="nav-arrow nav-next" id="navNext" aria-label="Next slide">&#8250;</button>
+  <div class="slide-counter" id="slideCounter">01 / 06</div>
+
+  <script>
+  /* ============================================================
+     DECK NAVIGATION
+     ============================================================ */
+  (function () {
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const total = slides.length;
+    const counter = document.getElementById('slideCounter');
+    const prevBtn = document.getElementById('navPrev');
+    const nextBtn = document.getElementById('navNext');
+    let current = 0;
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function animateIn(slide) {
+      // JS-driven CSS transitions — set inline, clear after 30ms
+      const targets = slide.querySelectorAll(
+        '.slide-title, .slide-subtitle, .slide-brand, ' +
+        '.spv-node, .spv-info, ' +
+        '.tab-btn, .tab-panel.active .tab-card, ' +
+        '.fee-row, .phase-block, ' +
+        '.model-controls, .headline-box, .stream-card'
+      );
+      targets.forEach((el, i) => {
+        el.style.transition = 'none';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(14px)';
+      });
+      setTimeout(() => {
+        targets.forEach((el, i) => {
+          const delay = Math.min(i * 30, 350);
+          el.style.transition = `opacity 0.55s ease ${delay}ms, transform 0.55s ease ${delay}ms`;
+          el.style.opacity = '1';
+          el.style.transform = 'translateY(0)';
+        });
+      }, 30);
+
+      // Safety-net
+      setTimeout(() => {
+        targets.forEach(el => {
+          el.style.transition = 'none';
+          el.style.opacity = '1';
+          el.style.transform = 'none';
+        });
+        setTimeout(() => {
+          targets.forEach(el => {
+            el.style.transition = '';
+            el.style.opacity = '';
+            el.style.transform = '';
+          });
+        }, 50);
+      }, 1500);
+
+      // Slide-specific triggers
+      const n = Number(slide.dataset.slide);
+      if (n === 1) initSpvDiagram(slide);
+      if (n === 3) animateFeeBars(slide);
+      if (n === 4 || n === 5) revealPhases(slide);
+      if (n === 6) runModel();
+    }
+
+    function go(idx) {
+      if (idx < 0 || idx >= total) return;
+      slides[current].classList.remove('active');
+      current = idx;
+      slides[current].classList.add('active');
+      counter.textContent = pad(current + 1) + ' / ' + pad(total);
+      animateIn(slides[current]);
+    }
+
+    prevBtn.addEventListener('click', () => go(current - 1));
+    nextBtn.addEventListener('click', () => go(current + 1));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(current + 1); }
+      if (e.key === 'ArrowLeft'  || e.key === 'PageUp') { e.preventDefault(); go(current - 1); }
+      if (e.key === 'Home') go(0);
+      if (e.key === 'End')  go(total - 1);
+    });
+
+    // Ripple for buttons
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn-primary, .btn-outline, .btn-ghost, .tab-btn, .reset-btn');
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const x = e.clientX - rect.left - size / 2;
+      const y = e.clientY - rect.top - size / 2;
+      const ripple = document.createElement('span');
+      ripple.className = 'ripple';
+      ripple.style.width = ripple.style.height = size + 'px';
+      ripple.style.left = x + 'px';
+      ripple.style.top  = y + 'px';
+      const color = getComputedStyle(btn).color;
+      ripple.style.background = color;
+      btn.appendChild(ripple);
+      let t = 0;
+      const interval = setInterval(() => {
+        t += 20;
+        const p = Math.min(t / 500, 1);
+        ripple.style.transform = 'scale(' + (3 * p) + ')';
+        ripple.style.opacity = String(0.25 * (1 - p));
+        if (p >= 1) {
+          clearInterval(interval);
+          ripple.remove();
+        }
+      }, 20);
+    });
+
+    // Activate first slide
+    slides[0].classList.add('active');
+    animateIn(slides[0]);
+  })();
+
+  /* ============================================================
+     SLIDE 1 — Interactive SPV diagram
+     ============================================================ */
+  const spvNodeData = {
+    sponsor: {
+      tag: 'THE CAPITAL SOURCE',
+      title: 'Sponsor provides the entire pool',
+      body: 'The sponsor seeds the Master SPV with the full capital commitment (A$10M illustrative — funding two A$5M deals). This capital is never fragmented — it all flows into a single buying vehicle.',
+      pills: ['A$10M contributed', 'Full risk upfront', 'Retains 10% per deal']
+    },
+    afsl: {
+      tag: 'GOVERNANCE',
+      title: 'AFSL trustee / responsible entity',
+      body: 'The AFSL trustee governs the Master SPV as the responsible entity, ensuring compliance with Australian financial services regulation.',
+      pills: ['AFSL licensed', 'Responsible entity', 'Governance layer']
+    },
+    seller: {
+      tag: 'COUNTERPARTY',
+      title: 'Seller of secondary shares',
+      body: 'Secondary shareholders (via SPV Level 1, 2 or 3) sell their position into the Master SPV. Price is set on last round or market comparables.',
+      pills: ['Secondary holder', 'L1 / L2 / L3 source', 'Price discovery']
+    },
+    master: {
+      tag: 'THE BUYING VEHICLE',
+      title: 'Master SPV holds the full position',
+      body: 'The Master SPV holds the A$10M capital pool across all deals. It is the single point of custody and decides how to split what it holds into each issuer-specific sub-SPV (A$5M per deal in this example).',
+      pills: ['A$10M capital pool', 'Splits into A$5M sub-SPVs', 'Single custody point']
+    },
+    retained: {
+      tag: 'REVENUE STREAM 2',
+      title: 'Sponsor retains 10% per deal',
+      body: "FloatX keeps 10% of each A$5M deal on its own balance sheet — A$500K per deal (2,916 Anduril shares illustrative). These quietly appreciate and carry a 1.5–2% annual management fee.",
+      pills: ['10% per A$5M deal', 'A$500K retained/deal', '1.5–2% mgmt fee']
+    },
+    'sub-a': {
+      tag: 'SUB-SPV · ANDURIL',
+      title: 'FloatX Anduril sub-SPV · A$5M',
+      body: 'A A$5M tranche from the Master SPV funds this deal. The democratised 90% (A$4.5M / 26,250 shares) is transferred into the Anduril sub-SPV at cost + 10% margin. Investors buy shares in this sub-SPV directly.',
+      pills: ['A$5M deal size', '90% democratised', 'cost + 10% margin']
+    },
+    'sub-b': {
+      tag: 'SUB-SPV · ANTHROPIC',
+      title: 'FloatX Anthropic sub-SPV · A$5M',
+      body: "A separate A$5M tranche funds the Anthropic deal. Same pattern as Anduril: 90% democratised at cost + margin, 10% retained on FloatX's balance sheet.",
+      pills: ['A$5M deal size', 'Same 90/10 split', 'Independent shares']
+    },
+    investors: {
+      tag: 'END BUYERS · DIRECT ACCESS',
+      title: 'Invest directly in any of the three products',
+      body: 'Wholesale investors (s708) can subscribe directly into any or all of the three products — the Sponsor-retained tranche, the FloatX Anduril sub-SPV, or the FloatX Anthropic sub-SPV. Each product is its own unit, so investors choose their exposure per issuer. 5% brokerage is charged on subscription and on every subsequent secondary trade.',
+      pills: ['Direct into any product', 'Wholesale only · s708', 'A$50K–$250K tickets', '5% brokerage']
+    }
+  };
+
+  function initSpvDiagram(slide) {
+    const nodes = slide.querySelectorAll('.spv-node');
+    const tag = slide.querySelector('#infoTag');
+    const title = slide.querySelector('#infoTitle');
+    const body = slide.querySelector('#infoBody');
+    const pills = slide.querySelector('#infoPills');
+    let locked = null;
+
+    function render(key) {
+      const d = spvNodeData[key];
+      if (!d) return;
+      tag.textContent = d.tag;
+      title.textContent = d.title;
+      body.textContent = d.body;
+      pills.innerHTML = d.pills.map((p, i) =>
+        '<span class="spv-pill' + (i === 0 ? ' strong' : '') + '">' + p + '</span>'
+      ).join('');
+    }
+
+    nodes.forEach(n => {
+      n.addEventListener('mouseenter', () => {
+        if (locked) return;
+        render(n.dataset.node);
+        nodes.forEach(x => x.classList.remove('focused'));
+        n.classList.add('focused');
+      });
+      n.addEventListener('mouseleave', () => {
+        if (!locked) nodes.forEach(x => x.classList.remove('focused'));
+      });
+      n.addEventListener('click', () => {
+        if (locked === n) {
+          locked = null;
+          n.classList.remove('focused');
+        } else {
+          locked = n;
+          nodes.forEach(x => x.classList.remove('focused'));
+          n.classList.add('focused');
+          render(n.dataset.node);
+        }
+      });
+    });
+
+    // Draw connecting lines
+    drawSpvLines(slide);
+    window.addEventListener('resize', () => drawSpvLines(slide));
+  }
+
+  function drawSpvLines(slide) {
+    const svg = slide.querySelector('#spvSvg');
+    const diagram = slide.querySelector('.spv-diagram');
+    if (!svg || !diagram) return;
+    const dRect = diagram.getBoundingClientRect();
+    svg.setAttribute('viewBox', `0 0 ${dRect.width} ${dRect.height}`);
+    svg.innerHTML = '';
+
+    const master = slide.querySelector('[data-node="master"]');
+    const investors = slide.querySelector('[data-node="investors"]');
+    const masterTargets = ['sponsor','afsl','seller','retained','sub-a','sub-b']
+      .map(k => slide.querySelector(`[data-node="${k}"]`))
+      .filter(Boolean);
+    const productNodes = ['retained','sub-a','sub-b']
+      .map(k => slide.querySelector(`[data-node="${k}"]`))
+      .filter(Boolean);
+
+    if (!master) return;
+    const mRect = master.getBoundingClientRect();
+    const mx = mRect.left + mRect.width/2 - dRect.left;
+    const my = mRect.top + mRect.height/2 - dRect.top;
+
+    // Arrow markers — one for master outflow, one for investor inflow
+    const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+    defs.innerHTML = `
+      <marker id="arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="rgba(143,196,224,0.55)"/>
+      </marker>
+      <marker id="arrowInv" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="rgba(143,196,224,0.7)"/>
+      </marker>`;
+    svg.appendChild(defs);
+
+    // Master SPV -> top row + product row
+    masterTargets.forEach(t => {
+      const r = t.getBoundingClientRect();
+      const tx = r.left + r.width/2 - dRect.left;
+      const ty = r.top + r.height/2 - dRect.top;
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      const dy = (ty - my) * 0.5;
+      const d = `M ${mx} ${my} C ${mx} ${my + dy}, ${tx} ${ty - dy}, ${tx} ${ty}`;
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'rgba(143,196,224,0.38)');
+      path.setAttribute('stroke-width', '1.4');
+      path.setAttribute('stroke-dasharray', '4 4');
+      path.setAttribute('marker-end', 'url(#arrow)');
+      svg.appendChild(path);
+    });
+
+    // Investors -> each product node (direct investment, arrows pointing up)
+    if (investors) {
+      const iRect = investors.getBoundingClientRect();
+      const ix = iRect.left + iRect.width/2 - dRect.left;
+      const iyTop = iRect.top - dRect.top; // top edge of investors box
+      productNodes.forEach(p => {
+        const r = p.getBoundingClientRect();
+        const px = r.left + r.width/2 - dRect.left;
+        const pyBottom = r.bottom - dRect.top; // bottom edge of product box
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        const dy = (iyTop - pyBottom) * 0.55;
+        // Arrow flows from investors UP to product node (marker-end at product)
+        const d = `M ${ix} ${iyTop} C ${ix} ${iyTop - dy}, ${px} ${pyBottom + dy}, ${px} ${pyBottom}`;
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'rgba(143,196,224,0.55)');
+        path.setAttribute('stroke-width', '1.6');
+        path.setAttribute('marker-end', 'url(#arrowInv)');
+        svg.appendChild(path);
+      });
+    }
+  }
+
+  /* ============================================================
+     SLIDE 2 — Tabs + layer diagram sync
+     ============================================================ */
+  (function () {
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tab-panel');
+    const layers = document.querySelectorAll('.layer-box[data-tab]');
+
+    function activate(key) {
+      tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === key));
+      panels.forEach(p => p.classList.toggle('active', p.dataset.panel === key));
+      // L2+side letter has no diagram counterpart — keep l2 highlighted in that case
+      const layerKey = key === 'l2s' ? 'l2' : key;
+      layers.forEach(l => l.classList.toggle('active', l.dataset.tab === layerKey));
+    }
+
+    tabs.forEach(btn => btn.addEventListener('click', () => activate(btn.dataset.tab)));
+    layers.forEach(l => l.addEventListener('click', () => activate(l.dataset.tab)));
+
+    // Prime L1 on load
+    activate('l1');
+  })();
+
+  /* ============================================================
+     SLIDE 3 — Animate fee bars on entry
+     ============================================================ */
+  function animateFeeBars(slide) {
+    const bars = slide.querySelectorAll('.fee-bar');
+    bars.forEach(b => { b.style.width = '0'; });
+    setTimeout(() => {
+      bars.forEach(b => {
+        const pct = b.dataset.bar || '0';
+        b.style.width = pct + '%';
+      });
+    }, 250);
+  }
+
+  /* ============================================================
+     SLIDES 4 / 5 — Phase reveal
+     ============================================================ */
+  function revealPhases(slide) {
+    const blocks = slide.querySelectorAll('.phase-block');
+    blocks.forEach((b, i) => {
+      b.classList.remove('revealed');
+      setTimeout(() => b.classList.add('revealed'), 200 + i * 200);
+    });
+  }
+
+  /* ============================================================
+     SLIDE 6 — Unicorn Sensitivity
+     ============================================================ */
+  const modelState = {
+    capital: 5,       // A$M
+    price: 108,       // USD per share
+    fx: 0.63,         // AUD/USD
+    unit: 500,        // A$ per trust unit (at cost)
+    fund: 100,        // % syndicated
+    margin: 10        // % margin
+  };
+  const defaults = { ...modelState };
+
+  function fmtAUD(v) {
+    const a = Math.abs(v);
+    if (a >= 1e6) return 'A$' + (v/1e6).toFixed(2) + 'M';
+    if (a >= 1e3) return 'A$' + Math.round(v).toLocaleString();
+    return 'A$' + Math.round(v).toLocaleString();
+  }
+  function fmtNum(v) { return Math.round(v).toLocaleString(); }
+
+  function compute(p) {
+    const capitalAud = p.capital * 1_000_000;
+    const audPrice = p.price / p.fx;
+    const totalShares = capitalAud / audPrice;
+    const sharesSyndicated = totalShares * p.fund / 100;
+    const costSyndicated = sharesSyndicated * audPrice;
+    const unitsIssued = p.unit > 0 ? costSyndicated / p.unit : 0;
+    const unitPriceMargin = p.unit * (1 + p.margin / 100);
+    const fundRaise = unitsIssued * unitPriceMargin;
+    const marginProfit = fundRaise - costSyndicated;
+    return { capitalAud, fundRaise, marginProfit, unitsIssued, unitPriceMargin };
+  }
+
+  function runModel() {
+    const r = compute(modelState);
+    const el = id => document.getElementById(id);
+
+    // Slider labels
+    el('lbl-capital').textContent = 'A$' + modelState.capital.toFixed(1) + 'M';
+    el('lbl-price').textContent = 'US$' + modelState.price;
+    el('lbl-fx').textContent = modelState.fx.toFixed(2);
+    el('lbl-unit').textContent = 'A$' + modelState.unit;
+    el('lbl-fund').textContent = modelState.fund + '%';
+    el('lbl-margin').textContent = modelState.margin + '%';
+
+    renderInvestorTable(r);
+    renderTradeOff(r);
+  }
+
+  // Investor table renderer
+  function renderInvestorTable(r) {
+    const body = document.getElementById('sensBody');
+    if (!body) return;
+    const investorCounts = [10, 19, 20, 50, 75, 100, 250, 500, 1000, 2500, 5000, 10000];
+    body.innerHTML = investorCounts.map(n => {
+      const price = n > 0 ? r.fundRaise / n : 0;
+      const units = n > 0 ? r.unitsIssued / n : 0;
+      const regCls = n < 20 ? 'small' : 'wholesale';
+      const regLabel = n < 20 ? '<20 — s708' : 'Large wholesale MIS';
+      const isSweetSpot = n === 75;
+      return '<tr' + (isSweetSpot ? ' class="current"' : '') + '>' +
+        '<td class="key">' + fmtNum(n) + '</td>' +
+        '<td>' + fmtAUD(price) + '</td>' +
+        '<td>' + units.toFixed(2) + '</td>' +
+        '<td>' + fmtAUD(r.fundRaise) + '</td>' +
+        '<td>' + fmtAUD(r.marginProfit) + '</td>' +
+        '<td><span class="pill-reg ' + regCls + '">' + regLabel + '</span></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  // Trade-off analysis
+  function renderTradeOff(r) {
+    const el = id => document.getElementById(id);
+    const sweetInvestors = 75;
+    const sweetTicket = r.fundRaise / sweetInvestors;
+    const sweetUnits = r.unitsIssued / sweetInvestors;
+
+    el('sw-ticket').textContent = fmtAUD(sweetTicket);
+    el('sw-units').textContent = sweetUnits.toFixed(2);
+    el('sw-raise').textContent = fmtAUD(r.fundRaise);
+    el('sw-margin').textContent = fmtAUD(r.marginProfit);
+
+    // Zone ticket ranges
+    const t = n => fmtAUD(r.fundRaise / n);
+    el('z-exc-ticket').textContent = t(19) + ' – ' + t(10);
+    el('z-sweet-ticket').textContent = t(100) + ' – ' + t(50);
+    el('z-broad-ticket').textContent = t(500) + ' – ' + t(250);
+    el('z-mass-ticket').textContent = t(1000) + ' & below';
+  }
+
+  (function wireSliders() {
+    const map = {
+      's-capital': 'capital',
+      's-price':   'price',
+      's-fx':      'fx',
+      's-unit':    'unit',
+      's-fund':    'fund',
+      's-margin':  'margin'
+    };
+    Object.keys(map).forEach(id => {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.addEventListener('input', () => {
+        modelState[map[id]] = parseFloat(input.value);
+        runModel();
+      });
+    });
+    const reset = document.getElementById('resetBtn');
+    if (reset) {
+      reset.addEventListener('click', () => {
+        Object.assign(modelState, defaults);
+        Object.keys(map).forEach(id => {
+          const i = document.getElementById(id);
+          if (i) i.value = modelState[map[id]];
+        });
+        runModel();
+      });
+    }
+    runModel();
+  })();
+  </script>
+</body>
+</html>
